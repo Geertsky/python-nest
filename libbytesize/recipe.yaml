@@ -9,7 +9,7 @@ source:
   md5: 5314b773b20d1f3acdf3b2bf0c92549f
 
 build:
-  number: 2
+  number: 3
   script: build.sh
 
 requirements:
