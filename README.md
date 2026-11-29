@@ -60,7 +60,7 @@ report_errors: False
 
 As an additional test we can issue a `conda search parted` which should list a build from the `geertsky` channel.
 
-The channel only holds packages built from the recipes of this repository. Each of them is needed because `conda-forge` does not have the package at all (`blivet`, `cryptsetup`, `dosfstools`, `f2fs-tools`, `inih`, `iniparser`, `kmod`, `libblockdev`, `libbytesize`, `libnvme`, `lvm2`, `mdadm`, `ndctl`, `parted`, `pyparted`, `xfsprogs`), has only an older version (`btrfs-progs`, `e2fsprogs`, `e2fsprogs-libs`, `libdevmapper`, and `dasbus`, which is at 1.6 while `blivet` requires `>=1.7`), or lacks the changes made here (`rpm-tools`: the `PATH` patch and the read-only Berkeley DB backend).
+The channel only holds packages built from the recipes of this repository. Each of them is needed because `conda-forge` does not have the package at all (`blivet`, `cryptsetup`, `dosfstools`, `f2fs-tools`, `inih`, `iniparser`, `kmod`, `libblockdev`, `libbytesize`, `libnvme`, `libselinux`, `libsepol`, `lvm2`, `mdadm`, `ndctl`, `parted`, `pyparted`, `xfsprogs`), has only an older version (`btrfs-progs`, `e2fsprogs`, `e2fsprogs-libs`, `libdevmapper`, and `dasbus`, which is at 1.6 while `blivet` requires `>=1.7`), or lacks the changes made here (`rpm-tools`: the `PATH` patch and the read-only Berkeley DB backend).
 
 ### Building the recipes: a local channel
 
@@ -98,6 +98,8 @@ Every directory with a `recipe.yaml` is a [rattler-build](https://rattler.build/
 | `dasbus` | 1.7 | |
 | `kmod` | 34.2 | |
 | `libnvme` | 1.16.2 | Built against Python 3.13 |
+| `libsepol` | 3.11 | Needed to build `libselinux` |
+| `libselinux` | 3.11 | With the Python bindings (`import selinux`), built against Python 3.13. `build.sh` applies the upstream fix for SWIG 4.5 |
 | `ndctl` | 85 | |
 | `inih` | r62 | Needed by `xfsprogs` |
 | `iniparser` | 4.2.6 | Needed by `ndctl` |
@@ -146,7 +148,7 @@ Several recipes deviate from the others. Do not "fix" these without testing on E
 * **libudev below 258.** The kernel of EL8 (4.18) lacks `statx` `STATX_MNT_ID`, which `libudev` 260 and later require, and 258 to 261.1 also need glibc 2.34. `libudev <258` is pinned in the `libblockdev` recipe, and `libudev1 <258` in `python-nest-environment.yml`.
 * **libuuid** is pinned in `parted/variants.yaml`.
 * **gcc.** The recipes use gcc 15, `mdadm` uses gcc 13.
-* **Python.** `btrfs-progs` and `libnvme` are pinned to Python 3.13 in `variants.yaml`. The `libblockdev` tests check for `lib/python3.13/site-packages`, so they must be updated together with a Python upgrade.
+* **Python.** `btrfs-progs`, `libbytesize`, `libnvme` and `libselinux` are pinned to Python 3.13 in `variants.yaml`. The `libblockdev` tests check for `lib/python3.13/site-packages`, so they must be updated together with a Python upgrade.
 
 ## Building a recipe
 
@@ -181,6 +183,7 @@ A package has to be built after the packages it needs, taken from the `host` req
 | `btrfs-progs` | `lvm2`, `e2fsprogs` |
 | `ndctl` | `kmod`, `iniparser` |
 | `xfsprogs` | `inih` |
+| `libselinux` | `libsepol` |
 
 After rebuilding a package that others need, rebuild those too; `libblockdev` records its dependencies with `run_exports` and `blivet` runs on top of it.
 
