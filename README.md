@@ -42,20 +42,20 @@ The directories in this repository are the recipes of the conda packages that ar
 Not all these changes have been merged yet to conda-forge.
 The `geertsky` channel contains the packages built from these recipes.
 For building the `python-nest` environment from `python-nest-environment.yml` the `geertsky` anaconda channel is needed in addition to the `conda-forge` channel.
-This can be done with the following command:
+This can be done with the following commands:
 
 ```bash
 conda config --add channels geertsky
+conda config --set channel_priority strict
 ```
 
-To see the configured channels we can issue a `conda config --show-sources` which should return:
+To see the configuration we can issue a `conda config --show channel_priority channels` which should return:
 
 ```
 channel_priority: strict
 channels:
   - geertsky
   - conda-forge
-report_errors: False
 ```
 
 As an additional test we can issue a `conda search parted` which should list a build from the `geertsky` channel.
@@ -69,7 +69,7 @@ When building recipes, the dependencies that were built earlier from this reposi
 Because the channel priority is `strict`, a package name that is present in the local channel hides every version of that name in `conda-forge`. The local channel must therefore only contain packages built from the recipes in this repository. A recipe with several outputs counts as one: `libdevmapper` builds `libdevmapper` and `lvm2`, and `e2fsprogs` builds `e2fsprogs` and `e2fsprogs-libs`. These packages depend on each-other and should not be mixed with packages from other multi output packages.
 
 ## Conda prerequisite - conda-pack
-Additionally, the `conda-pack` conda package needs to be installed in the base environment to pack the `python-nest` conda environment in a squashfs.
+Additionally, the `conda-pack` conda package needs to be installed in the base environment to pack the `python-nest` conda environment in a squashfs. `conda-pack` calls `mksquashfs` for this, which is in the `squashfs-tools` package of the distribution.
 This can be installed using the following command:
 
 ```bash
@@ -78,7 +78,7 @@ conda install -n base conda-pack
 
 ## The recipes
 
-Every directory with a `recipe.yaml` is a [rattler-build](https://rattler.build/) recipe. Next to it are a `variants.yaml` with the compiler and glibc sysroot, and, where needed, a `build.sh` and patches.
+Every directory with a `recipe.yaml` is a [rattler-build](https://rattler.build/) recipe. Next to it are a `variants.yaml` with the glibc sysroot and, for most recipes, the compiler, and, where needed, a `build.sh` and patches.
 
 | Package | Version | Notes |
 |---|---|---|
@@ -92,7 +92,7 @@ Every directory with a `recipe.yaml` is a [rattler-build](https://rattler.build/
 | `btrfs-progs` | 7.1 | Built against Python 3.13 |
 | `f2fs-tools` | 1.9.0 | |
 | `dosfstools` | 4.2 | |
-| `mdadm` | 4.4 | The Makefile enables `-Werror`, which `build.sh` drops. Builds with gcc 13. Only `mdadm` and `mdmon` are installed; the systemd units and udev rules are skipped |
+| `mdadm` | 4.4 | The Makefile enables `-Werror`, which `build.sh` drops. Builds with gcc 13. Only `mdadm`, `mdmon` and the man pages are installed; the systemd units and udev rules are skipped |
 | `parted` | 3.7 | Pins `libuuid` to 2.42.1 for compatibility with `util-linux` 2.42.1. |
 | `pyparted` | 3.13.0 | |
 | `dasbus` | 1.7 | |
@@ -108,7 +108,7 @@ Every directory with a `recipe.yaml` is a [rattler-build](https://rattler.build/
 ### Patches of rpm-tools
 
 1. `0001-Remove-fhardened-from-compiler-flags.patch`: drops `-fhardened` from the hardening flags the build tries to add. It is inherited from the conda-forge recipe, which does not record a reason either. Without the patch rpm-tools builds, passes its tests and works; the difference is stronger fortification (`-fhardened` implies `_FORTIFY_SOURCE=3`, where conda-forge's flags use `=2`; `librpm` imports 7 instead of 1 `*_chk` functions). It is kept to stay identical to conda-forge.
-2. `0002-Only-require-the-Python-Development.Module-component.patch`: the bindings are a stable-ABI module, so the full `Development` component, which implies `libpython`, is not needed. Since CPython 3.15 conda-forge ships `libpython` separately, so without this the configure step fails. Not yet submitted upstream.
+2. `0002-Only-require-the-Python-Development.Module-component.patch`: the bindings are a stable-ABI module, so the full `Development` component, which implies `libpython`, is not needed. Since CPython 3.15 conda-forge ships `libpython` separately, so without this the configure step fails. Merged upstream after 6.1.0 ([rpm#4325](https://github.com/rpm-software-management/rpm/pull/4325)); drop it when updating past 6.1.0.
 3. `0003-Run-scriptlets-with-the-PATH-rpm-was-started-with.patch`: rpm replaces `PATH` before it runs scriptlets and helpers such as `sysusers.sh`. With `--root` in the initramfs these cannot find `touch`, `basename` and `xargs` from this environment. The patch keeps the `PATH` rpm was started with.
 
 The build is configured with `-DENABLE_BDB_RO=ON`: rpm 6 dropped the full Berkeley DB backend, and the read-only one is what lets this rpm read the rpmdb of EL8 systems.
@@ -129,13 +129,13 @@ Five recipes build packages that exist in both channels. The `geertsky` build di
 | `dasbus` | 1.6 | 1.7 | dasbus 1.6 has a `UnixFD` regression that breaks blivet's use of it. `blivet` requires `dasbus >=1.7` |
 | `rpm-tools` | 6.1.0 | 6.1.0 with an extra patch and `-DENABLE_BDB_RO=ON`; the Python bindings are built against Python 3.10 where conda-forge requires `cpython >=3.11` | The patch keeps the `PATH` rpm was started with when running scriptlets, which `--root` installs in the initramfs need. `ENABLE_BDB_RO` lets rpm read the rpmdb of EL8, which uses Berkeley DB. See [Patches of rpm-tools](#patches-of-rpm-tools) |
 
-The versions of conda-forge are those of 2026-10-25. When conda-forge catches up, as it already has for `rpm-tools`, check whether the `geertsky` package is still needed.
+The versions of conda-forge are those of 2026-12-03. When conda-forge catches up, as it already has for `rpm-tools`, check whether the `geertsky` package is still needed.
 
 ## Build constraints
 
 Several recipes deviate from the others. Do not "fix" these without testing on EL8.
 
-* **glibc sysroot.** Per default the recipes build against glibc 2.17. `btrfs-progs`, `e2fsprogs`, `libblockdev`, `libdevmapper`, `ndctl` and `rpm-tools` use 2.28, the glibc of EL8, and so the newest the environment may require. The sysroot is set in `variants.yaml`. The reason per recipe, found by building each of them against 2.17:
+* **glibc sysroot.** Per default the recipes build against glibc 2.17. `btrfs-progs`, `e2fsprogs`, `libblockdev`, `libdevmapper`, `libselinux`, `ndctl`, `rpm-tools` and `xfsprogs` use 2.28, the glibc of EL8, and so the newest the environment may require. The sysroot is set in `variants.yaml`. The reason per recipe, found by building against 2.17:
 
   | Recipe | With sysroot 2.17 |
   |---|---|
@@ -145,10 +145,12 @@ Several recipes deviate from the others. Do not "fix" these without testing on E
   | `ndctl` | compile error in `test/fwctl.c`: `__struct_group`, which the kernel headers of the 2.17 sysroot do not define |
   | `e2fsprogs` | builds, but `getrandom` (glibc 2.25) is not found, so it is built without it |
   | `libdevmapper` | builds. No functional difference was found; 2.28 is kept to build on the same baseline as `libblockdev`, which links against it |
-* **libudev below 258.** The kernel of EL8 (4.18) lacks `statx` `STATX_MNT_ID`, which `libudev` 260 and later require, and 258 to 261.1 also need glibc 2.34. `libudev <258` is pinned in the `libblockdev` recipe, and `libudev1 <258` in `python-nest-environment.yml`.
+  | `libselinux` | compile error in `selinux_restorecon.c`: the `fts.h` of glibc 2.17 cannot be used with `_FILE_OFFSET_BITS=64` |
+  | `xfsprogs` | the dependencies cannot be resolved because of the `kernel-headers_linux-64 >=4.18.0` requirement; without it the compile fails: `linux/blkzoned.h` is missing and `XFS_SUPER_MAGIC` is not declared |
+* **libudev below 258.** The kernel of EL8 (4.18) lacks `statx` `STATX_MNT_ID`, which `libudev` 260 and later require, and 258 to 261.1 also need glibc 2.34. `libudev <258` is pinned in the `btrfs-progs`, `libblockdev`, `mdadm` and `ndctl` recipes, and `libudev1 <258` in `python-nest-environment.yml`.
 * **libuuid** is pinned in `parted/variants.yaml`.
-* **gcc.** The recipes use gcc 15, `mdadm` uses gcc 13.
-* **Python.** `btrfs-progs`, `libbytesize`, `libnvme` and `libselinux` are pinned to Python 3.13 in `variants.yaml`. The `libblockdev` tests check for `lib/python3.13/site-packages`, so they must be updated together with a Python upgrade.
+* **gcc.** The recipes pin gcc 15, `mdadm` pins gcc 13. `dosfstools`, `parted` and `rpm-tools` do not pin a compiler version and get the default of rattler-build and conda-forge.
+* **Python.** `btrfs-progs`, `libbytesize`, `libnvme` and `libselinux` are pinned to Python 3.13 in `variants.yaml`. The `libblockdev` tests check for `lib/python3.13/site-packages`, so they must be updated together with a Python upgrade. `libblockdev` and `pyparted` do not pin Python in `variants.yaml`; check which version a rebuild picks.
 
 ## Building a recipe
 
@@ -171,14 +173,14 @@ The `output` directory also holds the rattler-build caches, including the extrac
 
 ### Build order
 
-A package has to be built after the packages it needs, taken from the `host` requirements of the recipes:
+A package has to be built after the packages it needs, taken from the `host` requirements of the recipes (for the noarch `blivet` from its `run` requirements):
 
 | Package | Needs |
 |---|---|
 | `libblockdev` | `cryptsetup`, `e2fsprogs`, `kmod`, `libbytesize`, `libdevmapper`, `libnvme`, `lvm2`, `ndctl`, `parted` |
 | `blivet` | `libblockdev`, `libbytesize`, `lvm2`, `pyparted`, `dasbus` (at run time) |
 | `pyparted` | `parted` |
-| `parted` | `e2fsprogs`, `lvm2` |
+| `parted` | `dosfstools`, `e2fsprogs`, `lvm2` |
 | `cryptsetup` | `lvm2` |
 | `btrfs-progs` | `lvm2`, `e2fsprogs` |
 | `ndctl` | `kmod`, `iniparser` |
