@@ -38,7 +38,11 @@ tests:
 
 about:
   homepage: https://github.com/mbroz/cryptsetup
-  license: LGPL-2.1-only
+  summary: Setup of encrypted disks with LUKS, dm-crypt, dm-integrity and dm-verity
+  license: GPL-2.0-or-later AND LGPL-2.1-or-later
+  license_file:
+    - COPYING
+    - README.licensing
   documentation: https://gitlab.com/cryptsetup/cryptsetup#documentation
 
 extra:

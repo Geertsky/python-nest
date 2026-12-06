@@ -63,7 +63,7 @@ about:
       - Data compression
       - Reflinks, fast and efficient file copies
   documentation: https://btrfs.readthedocs.io/en/latest/index.html
-  repository: https://btrfs.readthedocs.io/en/latest/dev/Development-notes.html
+  repository: https://github.com/kdave/btrfs-progs
 
 extra:
   recipe-maintainers:

@@ -51,6 +51,11 @@ outputs:
           - test -f "${PREFIX}/lib/libdevmapper.so"
           - test -f "${PREFIX}/lib/pkgconfig/devmapper.pc"
           - test -f "${PREFIX}/include/libdevmapper.h"
+    about:
+      summary: Userspace library for the Linux device-mapper component.
+      license: LGPL-2.1-only
+      license_file:
+        - COPYING.LIB
 
   - package:
       name: lvm2
@@ -78,15 +83,17 @@ outputs:
           - pvcreate --help
           - vgcreate --help
           - lvcreate --help
+    about:
+      summary: LVM2 logical volume management tools and libraries
+      license: GPL-2.0-only AND LGPL-2.1-only
+      license_file:
+        - COPYING
+        - COPYING.LIB
 
 about:
   homepage: https://sourceware.org/dm/
   repository: https://sourceware.org/git/lvm2.git
   documentation: https://www.sourceware.org/dm/
-  license: LGPL-2.1-only
-  license_file:
-    - COPYING.LIB
-  summary: Userspace library for the Linux device-mapper component.
 
 extra:
   recipe-maintainers:
