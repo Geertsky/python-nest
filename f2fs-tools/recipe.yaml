@@ -9,7 +9,7 @@ package:
 
 source:
   url: https://github.com/Sys-AI-Foundation/f2fs-tools/archive/refs/tags/v${{ version }}.tar.gz
-  md5: 36d480efae8ec6021a6a3c638d40f3b2
+  md5: f35cfdee1dc616f226fff96a56974d8c
 
 build:
   number: 4
